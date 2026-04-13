@@ -8,18 +8,37 @@
     <title>TV Show Project | Ifeoma Osegbo (Ify-O)</title>
   </head>
   <body>
-    <h1 class="main-title">TV Show Project</h1>
-    <div id="root"></div>
-    <footer>
-      <p>
-        Data originally from
-        <a href="https://www.tvmaze.com/" target="_blank"> TVMaze.com</a> @ifeoma Osegbo 2026
-      </p>
-    </footer>
-    <!-- Loads a provided function called getAllEpisodes() which returns all episodes -->
-    <script src="episodes.js"></script>
+  <h1 class="main-title">TV Show Project</h1>
 
-    <!-- Loads YOUR javascript code -->
-    <script src="script.js" defer></script>
-  </body>
+  <div class="controls">
+    <label for="show-selector">Choose a show:</label>
+    <select id="show-selector">
+      <option value="">Loading shows...</option>
+    </select>
+
+    <label for="episode-selector">Choose an episode:</label>
+    <select id="episode-selector">
+      <option value="all">All episodes</option>
+    </select>
+
+    <input
+      type="text"
+      id="search-input"
+      placeholder="Search episodes..."
+    />
+  </div>
+
+  <div id="results-count"></div>
+  <div id="root"></div>
+
+  <footer>
+    <p>
+      Data originally from
+      <a href="https://www.tvmaze.com/" target="_blank">TVMaze.com</a>
+      ©ifeoma Osegbo 2026
+    </p>
+  </footer>
+
+  <script src="script.js" defer></script>
+</body>
 </html>

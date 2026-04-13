@@ -1,39 +1,157 @@
-//You can edit ALL of the code here
-function setup() {
-  const allEpisodes = getAllEpisodes();
-  makePageForEpisodes(allEpisodes);
+const rootElem = document.getElementById("root");
+const showSelector = document.getElementById("show-selector");
+const episodeSelector = document.getElementById("episode-selector");
+const searchInput = document.getElementById("search-input");
+const resultsCount = document.getElementById("results-count");
+
+let allShows = [];
+let allEpisodes = [];
+const episodeCache = {};
+
+async function setup() {
+  await loadShows();
+
+  showSelector.addEventListener("change", handleShowChange);
+  episodeSelector.addEventListener("change", applyFilters);
+  searchInput.addEventListener("input", applyFilters);
 }
 
-function makePageForEpisodes(episodeList) {
-  const rootElem = document.getElementById("root");
-  rootElem.innerHTML = "";
+async function loadShows() {
+  try {
+    const response = await fetch("https://api.tvmaze.com/shows");
+    const shows = await response.json();
 
-  episodeList.forEach(function (episode) {
-    const episodeDiv = document.createElement("div"); // this creates a div container for each episode
+    allShows = shows.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+    );
 
-    const season = episode.season.toString().padStart(2, "0"); // this converts the season number to a string and pads it with a leading zero if it's less than 10
-    const number = episode.number.toString().padStart(2, "0");
-    const episodeCode = `S${season}E${number}`; // this creates a string in the format "SxxExx" where xx is the season and episode number
+    populateShowSelector(allShows);
 
-    //To create a title for each episode
-    const title = document.createElement("h2");
-    title.textContent = `${episodeCode} - ${episode.name}`;
-    episodeDiv.appendChild(title);
+    if (allShows.length > 0) {
+      showSelector.value = String(allShows[0].id);
+      await loadEpisodesByShowId(allShows[0].id);
+    }
+  } catch (error) {
+    rootElem.innerHTML = "<p>Failed to load shows.</p>";
+    console.error(error);
+  }
+}
 
-    // tto create images for each episodes
-    if (episode.image) {
-      const image = document.createElement("img");
-      image.src = episode.image.medium; // this sets the source of the image to the medium-sized image provided in the episode data
-      episodeDiv.appendChild(image);
-    } // putting it in an if statement helps to avoid crash and error if there is no image provided for an episode. also it doesn't create an empty <img> tag when there is no image provided, which would look bad on the page.
+function populateShowSelector(shows) {
+  showSelector.innerHTML = "";
 
-    // to create a summary for each episode
-    const summary = document.createElement("p");
-    summary.innerHTML = episode.summary; // this sets the inner HTML of the paragraph to the summary provided in the episode data
-    episodeDiv.appendChild(summary);
-
-    rootElem.appendChild(episodeDiv);
+  shows.forEach((show) => {
+    const option = document.createElement("option");
+    option.value = String(show.id);
+    option.textContent = show.name;
+    showSelector.appendChild(option);
   });
 }
 
-window.onload = setup;
+async function handleShowChange() {
+  const showId = showSelector.value;
+  await loadEpisodesByShowId(showId);
+}
+
+async function loadEpisodesByShowId(showId) {
+  try {
+    if (episodeCache[showId]) {
+      allEpisodes = episodeCache[showId];
+    } else {
+      const response = await fetch(`https://api.tvmaze.com/shows/${showId}/episodes`);
+      const episodes = await response.json();
+      episodeCache[showId] = episodes;
+      allEpisodes = episodes;
+    }
+
+    searchInput.value = "";
+    populateEpisodeSelector(allEpisodes);
+    episodeSelector.value = "all";
+    displayEpisodes(allEpisodes);
+  } catch (error) {
+    rootElem.innerHTML = "<p>Failed to load episodes.</p>";
+    console.error(error);
+  }
+}
+
+function populateEpisodeSelector(episodes) {
+  episodeSelector.innerHTML = `<option value="all">All episodes</option>`;
+
+  episodes.forEach((episode) => {
+    const option = document.createElement("option");
+    option.value = String(episode.id);
+    option.textContent = `${formatEpisodeCode(episode)} - ${episode.name}`;
+    episodeSelector.appendChild(option);
+  });
+}
+
+function applyFilters() {
+  const selectedEpisode = episodeSelector.value;
+  const searchTerm = searchInput.value.toLowerCase();
+
+  let filteredEpisodes = [...allEpisodes];
+
+  if (selectedEpisode !== "all") {
+    filteredEpisodes = filteredEpisodes.filter(
+      (episode) => String(episode.id) === selectedEpisode
+    );
+  }
+
+  if (searchTerm) {
+    filteredEpisodes = filteredEpisodes.filter((episode) => {
+      const nameMatch = episode.name.toLowerCase().includes(searchTerm);
+      const summaryMatch = stripHtmlTags(episode.summary || "")
+        .toLowerCase()
+        .includes(searchTerm);
+
+      return nameMatch || summaryMatch;
+    });
+  }
+
+  displayEpisodes(filteredEpisodes);
+}
+
+function displayEpisodes(episodes) {
+  rootElem.innerHTML = "";
+  resultsCount.textContent = `Displaying ${episodes.length}/${allEpisodes.length} episodes`;
+
+  episodes.forEach((episode) => {
+    const card = document.createElement("div");
+    card.className = "episode-card";
+
+    const title = document.createElement("h2");
+    title.className = "episode-title";
+    title.textContent = `${formatEpisodeCode(episode)} - ${episode.name}`;
+
+    card.appendChild(title);
+
+    if (episode.image && episode.image.medium) {
+      const image = document.createElement("img");
+      image.className = "episode-img";
+      image.src = episode.image.medium;
+      image.alt = episode.name;
+      card.appendChild(image);
+    }
+
+    const summary = document.createElement("p");
+    summary.className = "episode-summary";
+    summary.textContent = stripHtmlTags(episode.summary || "No summary available.");
+    card.appendChild(summary);
+
+    rootElem.appendChild(card);
+  });
+}
+
+function formatEpisodeCode(episode) {
+  const season = String(episode.season).padStart(2, "0");
+  const number = String(episode.number).padStart(2, "0");
+  return `S${season}E${number}`;
+}
+
+function stripHtmlTags(htmlText) {
+  const tempDiv = document.createElement("div");
+  tempDiv.innerHTML = htmlText;
+  return tempDiv.textContent || tempDiv.innerText || "";
+}
+
+setup();
